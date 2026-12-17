@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIEdu - 数学题生成视频</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --muted: #71717a;
+      --accent: #22d3ee;
+      --accent-dim: #0891b2;
+      --success: #34d399;
+      --error: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+    }
+    h1 {
+      font-weight: 700;
+      font-size: 1.75rem;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 0.75rem 1rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.9rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      resize: vertical;
+    }
+    textarea::placeholder { color: var(--muted); }
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.15);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1.25rem;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.05s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    .btn-primary:hover { background: var(--accent-dim); }
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status {
+      padding: 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+    .status.loading {
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      color: var(--accent);
+    }
+    .status.error {
+      background: rgba(248, 113, 113, 0.1);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      color: var(--error);
+    }
+    .status.success {
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      color: var(--success);
+    }
+    .spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: -0.2em;
+      margin-right: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .video-wrap {
+      margin-top: 1rem;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 16/9;
+    }
+    .video-wrap video {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #result { margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AIEdu</h1>
+    <p class="subtitle">输入数学题，生成讲解视频（LLM 分析 + Manim 渲染）</p>
+
+    <div class="card">
+      <label for="problem">数学题目</label>
+      <textarea
+        id="problem"
+        placeholder="例如：求 y = x² 在 [0, 1] 上的定积分，并写出解题步骤与讲解要点"
+        autofocus
+      ></textarea>
+      <div style="margin-top: 1rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <label style="display: flex; align-items: center; gap: 0.5rem; margin: 0; font-weight: normal; cursor: pointer;">
+          <input type="checkbox" id="withNarration" />
+          <span>带讲解（原视频 + TTS 配音，单轨混流）</span>
+        </label>
+        <button type="button" class="btn btn-primary" id="submit" disabled>
+          生成视频
+        </button>
+      </div>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const problemEl = document.getElementById('problem');
+    const submitBtn = document.getElementById('submit');
+    const resultEl = document.getElementById('result');
+
+    problemEl.addEventListener('input', () => {
+      submitBtn.disabled = !problemEl.value.trim();
+    });
+    problemEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) submit();
+    });
+
+    function setResult(html) {
+      resultEl.innerHTML = html;
+    }
+
+    function submit() {
+      const problem = problemEl.value.trim();
+      if (!problem) return;
+      submitBtn.disabled = true;
+      setResult(`
+        <div class="card">
+          <div class="status loading">
+            <span class="spinner"></span>
+            正在提交并生成视频（约 1–2 分钟）…
+          </div>
+        </div>
+      `);
+
+      const withNarration = document.getElementById('withNarration').checked;
+      fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problem, with_narration: withNarration }),
+      })
+        .then((r) => r.json())
+        .then((data) => poll(data.job_id))
+        .catch((err) => {
+          setResult(`
+            <div class="card">
+              <div class="status error">请求失败：${err.message || String(err)}</div>
+            </div>
+          `);
+          submitBtn.disabled = false;
+        });
+    }
+
+    function poll(jobId) {
+      const timer = setInterval(() => {
+        fetch('/api/jobs/' + jobId)
+          .then((r) => r.json())
+          .then((j) => {
+            if (j.status === 'running') return;
+            clearInterval(timer);
+            submitBtn.disabled = false;
+            if (j.status === 'done' && j.video_url) {
+              setResult(`
+                <div class="card">
+                  <div class="status success">视频已生成</div>
+                  <div class="video-wrap">
+                    <video controls playsinline src="${j.video_url}"></video>
+                  </div>
+                </div>
+              `);
+            } else {
+              setResult(`
+                <div class="card">
+                  <div class="status error">${j.error || '生成失败'}</div>
+                </div>
+              `);
+            }
+          })
+          .catch(() => {});
+      }, 2000);
+    }
+
+    submitBtn.addEventListener('click', submit);
+  </script>
+</body>
+</html>

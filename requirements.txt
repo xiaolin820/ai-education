@@ -1,0 +1,20 @@
+# Educational AI - Math solution & visualization
+# Python 3.10+
+
+sympy>=1.12
+pydantic>=2.0
+manim>=0.18.0
+# manim 0.19 needs pillow>=11; moviepy 2.1.x needs pillow<11.
+# Use moviepy>=2.2.1 for Pillow 11+ compatibility.
+moviepy>=2.2.1
+pillow>=11.0
+
+# Experimental: LLM-generated Manim scripts (optional)
+openai>=1.0.0
+
+# Web 前端（python web_app.py 或 uvicorn web_app:app）
+fastapi>=0.100.0
+uvicorn[standard]>=0.22.0
+
+# 讲解音频（模板管道旁白，可选；未安装时使用 NoOpTTSEngine，视频无声音）
+# edge-tts>=6.1.0
